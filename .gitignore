@@ -1,3 +1,17 @@
 /build
 /dist
 *.pyc
+
+# Local camera and firmware material
+dumps/
+Backup.bin
+GOLDEN*.bin
+BODYDATA.DAT
+firmware.tar_unpacked/
+A7CR-2.01-Reference/
+A7CR-Font-Care-*/
+A7CR-Font-Care-*.zip
+a7cr_fontcare/
+*.ltt
+Sony_DI_Icons.ttf
+fontlist.dat

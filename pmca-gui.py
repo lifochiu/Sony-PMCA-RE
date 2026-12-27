@@ -10,6 +10,7 @@ from pmca.platform.backend.senser import *
 from pmca.platform.backend.usb import *
 from pmca.platform.tweaks import *
 from pmca.ui import *
+from pmca.ui.a7cr import ChineseMenu
 
 if getattr(sys, 'frozen', False):
  from frozenversion import version
@@ -110,6 +111,7 @@ class StartPlatformShellTask(BackgroundTask):
  def doBefore(self):
   self.ui.startUpdaterShellButton.config(state=DISABLED)
   self.ui.startSenserShellButton.config(state=DISABLED)
+  self.ui.chineseButton.config(state=DISABLED)
 
  def do(self, arg):
   try:
@@ -138,6 +140,7 @@ class StartPlatformShellTask(BackgroundTask):
  def doAfter(self, result):
   self.ui.startUpdaterShellButton.config(state=NORMAL)
   self.ui.startSenserShellButton.config(state=NORMAL)
+  self.ui.chineseButton.config(state=NORMAL)
 
 
 class StartUpdaterShellTask(StartPlatformShellTask):
@@ -182,9 +185,13 @@ class MainUi(UiRoot):
   tabs.pack(fill=X)
 
   tabs.add(InfoFrame(self, padding=10), text='Camera info')
-  tabs.add(InstallerFrame(self, padding=10), text='Install app')
+  installer = InstallerFrame(self, padding=10)
+  tabs.add(installer, text='Install app')
   tabs.add(UpdaterShellFrame(self, padding=10), text='Tweaks')
   tabs.add(FirmwareFrame(self, padding=10), text='Update firmware')
+
+  # Do not contact the app store when only using local maintenance tools.
+  tabs.bind('<<NotebookTabChanged>>', lambda e: installer.loadOnce() if tabs.select() == str(installer) else None)
 
   docsLink = Label(self, text='Camera compatibility', foreground='blue', cursor='hand2')
   docsLink.bind('<Button-1>', lambda e: webbrowser.open_new(config.docsUrl + '/devices.html'))
@@ -255,7 +262,12 @@ class InstallerFrame(UiFrame):
   self.installButton = Button(self, text='Install selected app', command=InstallTask(self).run, padding=5)
   self.installButton.pack(fill=X, pady=(5, 0))
 
-  self.run(AppLoadTask(self).run)
+  self.loaded = False
+
+ def loadOnce(self):
+  if not self.loaded:
+   self.loaded = True
+   AppLoadTask(self).run()
 
  def getMode(self):
   return self.modeVar.get()
@@ -311,6 +323,9 @@ class UpdaterShellFrame(UiFrame):
  def __init__(self, parent, **kwargs):
   UiFrame.__init__(self, parent, **kwargs)
 
+  self.chineseButton = Button(self, text='A7CR 中文選單  ·  ILCE-7CR 2.01', command=lambda: ChineseMenu(self.master), padding=5)
+  self.chineseButton.pack(fill=X, pady=(0, 10))
+
   self.startUpdaterShellButton = Button(self, text='Start tweaking (updater mode)', command=StartUpdaterShellTask(self).run, padding=5)
   self.startUpdaterShellButton.pack(fill=X)
 
@@ -362,6 +377,8 @@ class TweakDialog(UiDialog):
 def main():
  """Gui main"""
  ui = MainUi('OpenMemories: pmca-gui' + (' ' + version if version else ''))
+ if sys.argv[1:2] == ['--a7cr-chinese']:
+  ui.after_idle(lambda: ChineseMenu(ui, sys.argv[2] if len(sys.argv) == 3 else ''))
  ui.mainloop()
 
 

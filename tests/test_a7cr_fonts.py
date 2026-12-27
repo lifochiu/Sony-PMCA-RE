@@ -10,8 +10,9 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import a7cr_fonts as fonts
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pmca.a7cr import reference as fonts
+from tools import a7cr_fonts
 
 
 def sample(name):
@@ -51,7 +52,7 @@ class LocalCheck(unittest.TestCase):
     def invoke(self, *extra):
         output = io.StringIO()
         with redirect_stdout(output):
-            result = fonts.main([str(self.root)] + [str(a) for a in extra])
+            result = a7cr_fonts.main([str(self.root)] + [str(a) for a in extra])
         self.assertNotIn(str(self.root.parent), output.getvalue())
         return result, output.getvalue()
 

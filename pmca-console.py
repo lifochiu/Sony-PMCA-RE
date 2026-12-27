@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """A command line application to install apps on Android-enabled Sony cameras"""
 import argparse
+import sys
 
+from pmca.commands import a7cr
 from pmca.commands.backup import *
 from pmca.commands.market import *
 from pmca.commands.usb import *
@@ -19,6 +21,12 @@ def main():
   parser.add_argument('--version', action='version', version=version)
  drivers = ['native', 'libusb', 'qemu']
  subparsers = parser.add_subparsers(dest='command', title='commands')
+ chinese = subparsers.add_parser('a7cr-chinese', help='Japanese ILCE-7CR 2.01 Chinese menu',
+     description='Check local files by default. Live actions require confirmation.',
+     formatter_class=argparse.RawDescriptionHelpFormatter,
+     epilog='\n'.join('  %-10s %s' % pair for pair in a7cr.ACTIONS.items()))
+ chinese.add_argument('firmware', help='local firmware.tar_unpacked directory or its parent')
+ chinese.add_argument('--action', choices=list(a7cr.ACTIONS), default='local')
  info = subparsers.add_parser('info', description='Display information about the camera connected via USB')
  info.add_argument('-d', dest='driver', choices=drivers, help='specify the driver')
  install = subparsers.add_parser('install', description='Installs an apk file on the camera connected via USB. The connection can be tested without specifying a file.')
@@ -64,7 +72,11 @@ def main():
  printBackup.add_argument('backupFile', metavar='Backup.bin', type=argparse.FileType('rb'), help='backup file')
 
  args = parser.parse_args()
- if args.command == 'info':
+ if args.command == 'a7cr-chinese':
+  if args.action != 'local' and not sys.stdin.isatty():
+   parser.error('Live A7CR actions require an interactive terminal.')
+  return a7cr.run(args.firmware, args.action)
+ elif args.command == 'info':
   infoCommand(args.driver)
  elif args.command == 'install':
   if args.appInteractive:
@@ -101,4 +113,4 @@ def main():
 
 
 if __name__ == '__main__':
- main()
+ sys.exit(main())

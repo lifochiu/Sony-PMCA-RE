@@ -653,11 +653,13 @@ def wifiCommand(write=None, file=None, multi=False, driverName=None):
       print('%-20s%s' % (k + ': ', v))
 
 
-def senserShellCommand(driverName=None, complete=None):
+def senserShellCommand(driverName=None, complete=None, preflight=None):
  if driverName is None and sys.platform != 'win32':
   driverName = 'libusb'
  with importDriver(driverName) as driver:
   device = getDevice(driver)
+  if preflight is not None:
+   preflight(device)
   if device and isinstance(device, SonyMscExtCmdDevice):
    if not isinstance(device.driver, GenericUsbDriver):
     print('Error: Only libusb drivers are supported for switching to service mode.')

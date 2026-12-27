@@ -1,6 +1,21 @@
 # Reverse Engineering Sony Digital Cameras
 This tool interfaces with Sony digital cameras through USB. It allows to tweak settings, dump firmware, and in some cases install custom Android apps.
 
+## A7CR 中文選單 · Japanese ILCE-7CR 2.01
+
+**[操作說明與實機紀錄 / Setup and evidence](docs/A7CR-Fonts.md)**
+
+本分支在 **Tweaks → A7CR 中文選單** 和 `pmca-console a7cr-chinese` 加入日規 A7CR 專用流程。中文已列出、選取後卻重開機時，請先檢查字型。選單已正常就不必更改。實機成功案例為一台 2.01 的繁體中文選單。
+
+This fork separates missing menu resources from hidden language entries. Use the source on this branch. The upstream binaries do not include this feature. The default check is offline.
+
+```sh
+python3 pmca-console.py a7cr-chinese /local/path/firmware.tar_unpacked
+python3 pmca-gui.py --a7cr-chinese
+```
+
+Bring your own unpacked update. Missing-file diagnosis and restoration require a separate local macOS Font Care 1.2.0 installation. The experimental PMCA language action only proceeds if all four resources can be verified on the connected camera. Neither action runs automatically. No Sony fonts, firmware, private controller or camera backups are distributed here.
+
 ## Installation
 There are two binaries:
 
@@ -59,7 +74,9 @@ Sony cameras have a USB mode called *senser mode*, which is used during servicin
 
 Service mode has the best camera compatibility, but requires custom USB drivers.
 
-It is currently only supported in the command line application:
+Both the GUI and the console support service mode.
+
+* **pmca-gui** opens it from *Tweaks → Start tweaking (service mode)*. The A7CR workflow has its own button on the same tab.
 * **pmca-console**: Run `pmca-console serviceshell`. There are commands available to dump the firmware and to execute Linux commands.
 
 #### Windows Drivers
