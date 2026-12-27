@@ -3,13 +3,13 @@ import io
 from xml.dom import minidom
 
 from .backend import *
-from ..apk import *
 
 class AndroidInterface:
  def __init__(self, backend):
   self.backend = backend
 
  def installApk(self, apkFile):
+  from ..apk import ApkParser
   apk = ApkParser(apkFile)
 
   # Mount android data partition

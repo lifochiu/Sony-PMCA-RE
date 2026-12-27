@@ -3,18 +3,20 @@ This tool interfaces with Sony digital cameras through USB. It allows to tweak s
 
 ## A7CR 中文選單 · Japanese ILCE-7CR 2.01
 
-**[操作說明與實機紀錄 / Setup and evidence](docs/A7CR-Fonts.md)**
+**[操作說明、適用範圍與實機紀錄 / Setup, limits and evidence](docs/A7CR-Fonts.md)**
 
-本分支在 **Tweaks → A7CR 中文選單** 和 `pmca-console a7cr-chinese` 加入日規 A7CR 專用流程。中文已列出、選取後卻重開機時，請先檢查字型。選單已正常就不必更改。實機成功案例為一台 2.01 的繁體中文選單。
+本 fork 已內建缺檔檢查、補檔、逐檔讀回與重開複查，無須另裝 Font Care。只適用日規 `CX89800_J1` 韌體 2.01。選單已正常的相機不必再操作。
 
-This fork separates missing menu resources from hidden language entries. Use the source on this branch. The upstream binaries do not include this feature. The default check is offline.
+從此 repo 的根目錄執行下列任一指令。GUI 預設為離線核對，也可以從原本的 **Tweaks → A7CR 中文選單** 進入。
 
 ```sh
-python3 pmca-console.py a7cr-chinese /local/path/firmware.tar_unpacked
-python3 pmca-gui.py --a7cr-chinese
+python3 -m pmca.a7cr --gui
+python3 -m pmca.a7cr /local/path/firmware.tar
 ```
 
-Bring your own unpacked update. Missing-file diagnosis and restoration require a separate local macOS Font Care 1.2.0 installation. The experimental PMCA language action only proceeds if all four resources can be verified on the connected camera. Neither action runs automatically. No Sony fonts, firmware, private controller or camera backups are distributed here.
+Bring your own stock **2.01 `firmware.tar`** or complete unpacked directory. **A raw `BODYDATA.DAT` alone cannot supply the fonts.** The short commands above use Python 3.9+ and Tk for the GUI. Camera operations require PMCA's normal dependencies, libusb and compatible USB access. The original upstream binaries do not include this workflow.
+
+This integration has been tested offline. The earlier owner-supervised repair restored Traditional Chinese on one camera with both Chinese entries already enabled. The separate two-flag option is experimental. No firmware, fonts or camera backups are distributed.
 
 ## Installation
 There are two binaries:

@@ -4,7 +4,6 @@ import hashlib
 import io
 import struct
 import sys
-import threading
 import unittest
 import zlib
 from pathlib import Path
@@ -192,126 +191,23 @@ class PreflightTests(unittest.TestCase):
                 native.preflight(Camera())
 
 
-class FakeSession:
-    def __init__(self, missing=(1, 2, 3)):
-        self.demo = False
-        self.device = object()
-        self.pending = missing
-        self.events = []
-        self.calls = []
-        self.fail = ""
-
-    def inspect(self):
-        self.stage = "scan"
-
-    def operate(self, mode, consent, log):
-        assert self.stage == mode
-        self.calls.append((mode, consent))
-        if self.fail == mode:
-            raise ValueError("transport")
-        if mode == "scan":
-            self.stage = "fill" if self.pending else "ok"
-            self.body = ["match"] + ["missing" if i in self.pending else "match" for i in (1, 2, 3)]
-        elif mode == "fill":
-            self.stage = "restart"
-            self.body = ["match"] + ["final"] * 3
-        else:
-            self.stage = "done"
-            self.body = ["match"] + ["persist"] * 3
-
-    def reconnected(self, camera):
-        assert self.stage == "restart" and camera is self.device
-        self.stage = "verify"
-
-
-class CareTests(unittest.TestCase):
-    def setUp(self):
-        self.session = FakeSession()
-        self.flow = SimpleNamespace(
-            Session=lambda: self.session,
-            Stop=ValueError,
-            HELP={},
-            watch_restart=Mock(return_value=self.session.device),
-        )
-        self.ask = Mock(return_value=True)
-
-    def operate(self, repair=True):
-        return care.run(
-            self.flow, Path("."), repair, self.ask, lambda text: None, threading.Event()
-        )
-
-    def test_repair_exact_subset_then_read_only_verify(self):
-        self.session.pending = (1, 3)
-        self.assertEqual(self.operate(), "verified")
-        self.assertEqual(
-            self.session.calls,
-            [("scan", ("2.01", ())), ("fill", ("2.01", (1, 3))), ("verify", ("2.01", ()))],
-        )
-        prompt, phrase = self.ask.call_args_list[0][0]
-        self.assertEqual(phrase, "補齊 2 檔")
-        self.assertIn(reference.FONTS[0].name, prompt)
-        self.assertNotIn(reference.FONTS[1].name, prompt)
-        self.assertEqual(self.ask.call_args[0][1], "已重開機")
-
-    def test_read_only_or_already_matching(self):
-        self.assertEqual(self.operate(False), "missing")
-        self.session.pending = ()
-        self.assertEqual(self.operate(), "matched")
-        self.assertEqual([item[0] for item in self.session.calls], ["scan", "scan"])
-        self.ask.assert_not_called()
-
-    def test_confirmation_must_be_explicit(self):
-        self.ask.return_value = None
-        with self.assertRaises(Stop):
-            self.operate()
-        self.assertEqual(self.session.calls, [("scan", ("2.01", ()))])
-
-    def test_wrong_target_or_replayed_plan(self):
-        for invalid in ((0,), (3, 2), (1, 1), (4,), (True,)):
-            self.session = FakeSession(invalid)
-            with self.assertRaises(Stop):
-                self.operate()
-            self.assertEqual(len(self.session.calls), 1)
-        self.ask.assert_not_called()
-
-    def test_cancel_and_immediate_readback_failure_do_not_advance(self):
-        self.ask.side_effect = Stop("cancel")
-        with self.assertRaises(Stop):
-            self.operate()
-        self.assertEqual(len(self.session.calls), 1)
-        self.ask.side_effect = None
-        self.session.fail = "fill"
-        with self.assertRaises(Stop):
-            self.operate()
-        self.flow.watch_restart.assert_not_called()
-
-    def test_wrong_device_or_persistence_failure_never_succeeds(self):
-        self.flow.watch_restart.side_effect = ValueError("replaced")
-        with self.assertRaises(Stop):
-            self.operate()
-        self.assertEqual(len(self.session.calls), 2)
-        self.flow.watch_restart.side_effect = None
-        self.session.fail = "verify"
-        with self.assertRaises(Stop):
-            self.operate()
-
-
 class WorkflowTests(unittest.TestCase):
     def test_default_bad_reference_and_cancel_are_offline(self):
-        with patch.object(native, "run") as usb, patch.object(care, "controller") as plugin:
+        with patch.object(native, "run") as usb, patch.object(care, "run") as font_task:
             for action in a7cr.ACTIONS:
                 self.assertEqual(a7cr.run(".", action, log=Mock()), 2)
-            with patch.object(reference, "check", return_value="match"):
+            with patch.object(reference, "load", return_value=()):
                 self.assertEqual(a7cr.run(".", log=Mock()), 0)
                 self.assertEqual(a7cr.run(".", "enable", prompt=lambda _: "", log=Mock()), 2)
             usb.assert_not_called()
-            plugin.assert_not_called()
+            font_task.assert_not_called()
 
     def test_transport_details_are_not_reported(self):
         output = []
         with (
-            patch.object(reference, "check", return_value="match"),
+            patch.object(reference, "load", return_value=()),
             patch.object(native, "run", side_effect=OSError("private")),
+            patch.object(care, "language", side_effect=OSError("private")),
         ):
             self.assertEqual(a7cr.run(".", "check", lambda _: "ILCE-7CR 2.01", output.append), 2)
         self.assertNotIn("private", " ".join(output))

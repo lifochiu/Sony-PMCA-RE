@@ -20,7 +20,7 @@ def read_resource(backend, spec):
         # In particular Senser error 128 occurs even on existing files.
         raise Stop(
             "Cannot read %s. Absence is unproven. Keep the current "
-            "language and check with Font Care separately." % spec.name
+            "language and stop. A failed read does not authorize restoration." % spec.name
         ) from None
     require(
         reference.matches(spec, stream.getvalue()),
@@ -48,11 +48,16 @@ def settings(backend):
     return BackupPatchDataInterface(backend)
 
 
-def check_camera(backend, enable, ask, log):
+def check_camera(backend, enable, ask, log, verify=None):
+    if verify is None:
+
+        def verify():
+            verify_resources(backend, log)
+
     patch = settings(backend)
     pending = language_state(patch)
     log("Chinese language flags enabled   %d / 2" % (2 - len(pending)))
-    verify_resources(backend, log)
+    verify()
     if not pending:
         return "ready"
     if not enable:
@@ -73,7 +78,7 @@ def check_camera(backend, enable, ask, log):
     )
     require(approved is True, "No setting change approved.")
     require(time.monotonic() - start < 120, "Confirmation expired. Start a new check.")
-    verify_resources(backend, log)
+    verify()
     current = settings(backend)
     require(
         current.file.getvalue() == patch.file.getvalue() and language_state(current) == pending,

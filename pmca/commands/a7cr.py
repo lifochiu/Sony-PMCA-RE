@@ -1,15 +1,15 @@
 """One workflow for pmca-console and the Tweaks tab. Offline by default."""
 
+import sys
 import threading
-from pathlib import Path
 
 from ..a7cr import Stop, care, native, reference, require
 
 ACTIONS = {
     "local": "Verify the local 2.01 files only (no USB)",
     "check": "Read Chinese flags and fonts using PMCA (read-only)",
-    "scan": "Check for missing fonts using Font Care (read-only)",
-    "repair": "Restore confirmed missing fonts and verify after restart (Font Care)",
+    "scan": "Check for missing fonts (read-only)",
+    "repair": "Restore confirmed missing fonts and verify after restart",
     "enable": "Enable Chinese entries after a fresh PMCA check (experimental)",
 }
 RESULTS = {
@@ -39,25 +39,21 @@ def run(root, action="local", prompt=input, log=print, cancel=None):
 
     try:
         require(action in ACTIONS, "Unknown action.")
-        root = Path(root)
-        if (root / "firmware.tar_unpacked").is_dir():
-            root /= "firmware.tar_unpacked"
         log("ILCE-7CR   CX89800_J1   2.01")
-        for directory, spec in reference.reference_files(root):
-            status = reference.check(directory, spec)
-            log("%-33s %s" % (spec.name, status))
-            require(status == "match", "Reference failed. No device session started.")
+        assets = reference.load(root, log)
         result = "local"
         if action != "local":
-            controller = care.controller() if action in ("scan", "repair") else None
+            resource_action = action in ("scan", "repair")
             confirm(
                 ACTIONS[action] + "\n限日規 A7CR。請先在相機選單確認 2.01，連接單台 MSC。"
                 "\n請關閉相片與同步工具，保持電源及連線。"
-                + ("\n請先安全卸載相機卷宗。" if controller is None else ""),
+                + ("\n請先安全卸載相機卷宗。" if sys.platform not in ("darwin", "win32") else ""),
                 "ILCE-7CR 2.01",
             )
-            if controller is not None:
-                result = care.run(controller, root, action == "repair", confirm, log, cancel)
+            if resource_action:
+                result = care.run(assets, action == "repair", confirm, log, cancel)
+            elif sys.platform in ("darwin", "win32"):
+                result = care.language(assets, action == "enable", confirm, log)
             else:
                 result = native.run(action == "enable", confirm, log)
         log(RESULTS[result])
@@ -67,7 +63,21 @@ def run(root, action="local", prompt=input, log=print, cancel=None):
     except (EOFError, KeyboardInterrupt):
         log("Stopped. Confirm the camera is idle before disconnecting.")
     except Stop as error:
-        log("Stopped. " + str(error))
+        reasons = {
+            "absent": "請接上日規 A7CR，選擇 MSC。",
+            "multiple": "請只連接一台相機。",
+            "msc": "請確認機型與 MSC 模式。",
+            "identity": "無法確認相機或連接埠。",
+            "replaced": "相機或連接埠已改變。",
+            "media": "儲存卷無法安全辨識。",
+            "mounted": "相機儲存卷仍掛載中。",
+            "busy": "儲存卷忙碌，請先結束相片與同步程式。",
+            "cycle": "未確認斷線與重新連接。",
+            "system": "裝置檢查需要相容的 macOS 或 Windows 環境。",
+            "timeout": "未確認相機返回 MSC，請核對機身狀態。",
+            "win_driver": "Windows 驅動或磁碟狀態不符。",
+        }
+        log("Stopped. " + reasons.get(str(error), str(error)))
     except Exception:
         # Transport exceptions can carry serial numbers and local paths.
         log(

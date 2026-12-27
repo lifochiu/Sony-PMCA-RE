@@ -25,7 +25,7 @@ def main():
      description='Check local files by default. Live actions require confirmation.',
      formatter_class=argparse.RawDescriptionHelpFormatter,
      epilog='\n'.join('  %-10s %s' % pair for pair in a7cr.ACTIONS.items()))
- chinese.add_argument('firmware', help='local firmware.tar_unpacked directory or its parent')
+ chinese.add_argument('firmware', help='stock 2.01 firmware.tar or firmware.tar_unpacked directory')
  chinese.add_argument('--action', choices=list(a7cr.ACTIONS), default='local')
  info = subparsers.add_parser('info', description='Display information about the camera connected via USB')
  info.add_argument('-d', dest='driver', choices=drivers, help='specify the driver')
